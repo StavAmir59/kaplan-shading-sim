@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>סימולציית חתך טכנית – עמוד ההצללה (2 כנפיים, 4 מפרשים)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    header h1 { font-size: 1.2rem; color: #38bdf8; }
+    header p { font-size: 0.85rem; color: #cbd5e1; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+    button:hover { background: #475569; }
+    button.primary { background: #0284c7; border-color: #38bdf8; font-weight: bold; }
+    button.primary:hover { background: #0369a1; }
+    button.danger { background: #b91c1c; border-color: #f87171; font-weight: bold; }
+    button.danger:hover { background: #991b1b; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 16px;
+      flex: 1;
+    }
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    .canvas-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+    }
+    .status-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0f172a;
+      padding: 8px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 0.88rem;
+      border: 1px solid #334155;
+    }
+    .badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: bold;
+      font-size: 0.8rem;
+    }
+    .badge.open { background: #065f46; color: #6ee7b7; }
+    .badge.wind { background: #991b1b; color: #fca5a5; }
+    svg { width: 100%; max-width: 820px; height: auto; user-select: none; }
+
+    .clickable { cursor: pointer; transition: filter 0.2s; }
+    .clickable:hover { filter: drop-shadow(0 0 6px #38bdf8); }
+    .flow-line {
+      stroke-dasharray: 6 6;
+      animation: dash 1s linear infinite;
+    }
+    @keyframes dash {
+      to { stroke-dashoffset: -12; }
+    }
+    .spin {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: rotate 2.5s linear infinite;
+    }
+    .spin.fast {
+      animation: rotate 0.6s linear infinite;
+    }
+    @keyframes rotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .info-panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .info-panel h2 { font-size: 1.05rem; color: #38bdf8; border-bottom: 1px solid #334155; padding-bottom: 8px; }
+    .info-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+    .info-box h3 { color: #fbbf24; font-size: 0.95rem; margin-bottom: 6px; }
+    .legend { font-size: 0.8rem; color: #cbd5e1; display: flex; flex-direction: column; gap: 6px; }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>סימולציית חתך טכנית (Close-Up) – 2 כנפיים, 4 מפרשים</h1>
+      <p>כנף שמאל: 2.9 מ׳ | כנף ימין: 3.3 מ׳ | גובה עמוד: 4.5 מ׳ | רחוב קפלן, תל אביב</p>
+    </div>
+    <div class="controls">
+      <button class="primary" onclick="setMode('open')">מצב שגרה (פתוח)</button>
+      <button class="danger" onclick="setMode('wind')">הדמיית משב רוח (קיפול אוטומטי)</button>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <div class="canvas-card">
+      <div class="status-bar">
+        <span>סטטוס מערכת: <strong id="mode-text">מצב רגיל – 2 כנפיים פתוחות (±20°)</strong></span>
+        <span id="status-badge" class="badge open">רוח: 3.2 m/s</span>
+      </div>
+
+      <svg viewBox="0 0 820 560" xmlns="http://www.w3.org/2000/svg">
+        <!-- Ground / Foundation -->
+        <rect x="0" y="490" width="820" height="70" fill="#0f172a" />
+        <line x1="0" y1="490" x2="820" y2="490" stroke="#475569" stroke-width="2" />
+        <rect x="355" y="490" width="110" height="58" fill="#334155" stroke="#64748b" stroke-dasharray="4 3" class="clickable" onclick="showInfo('foundation')" />
+        <text x="410" y="523" fill="#cbd5e1" font-size="12" text-anchor="middle">כלונס עיגון</text>
+
+        <!-- Dimension Lines (Heights) -->
+        <!-- Total Pole Height: 4.5m -->
+        <line x1="55" y1="80" x2="55" y2="490" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 4" />
+        <line x1="48" y1="80" x2="62" y2="80" stroke="#64748b" stroke-width="1.5" />
+        <line x1="48" y1="490" x2="62" y2="490" stroke="#64748b" stroke-width="1.5" />
+        <rect x="28" y="265" width="54" height="24" rx="4" fill="#1e293b" stroke="#475569" />
+        <text x="55" y="281" fill="#e2e8f0" font-size="11" font-weight="bold" text-anchor="middle">4.5 מ׳</text>
+
+        <!-- Left Wing Height: 2.9m (y=260) -->
+        <line x1="120" y1="260" x2="365" y2="260" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />
+        <text x="115" y="264" fill="#7dd3fc" font-size="11" font-weight="bold" text-anchor="end">2.9 מ׳</text>
+
+        <!-- Right Wing Height: 3.3m (y=220) -->
+        <line x1="455" y1="220" x2="735" y2="220" stroke="#38bdf8" stroke-width="1" stroke-dasharray="3 3" opacity="0.6" />
+        <text x="742" y="224" fill="#7dd3fc" font-size="11" font-weight="bold" text-anchor="start">3.3 מ׳</text>
+
+        <!-- Height diff note (0.4m) -->
+        <text x="410" y="155" fill="#94a3b8" font-size="10" text-anchor="middle">הפרש גבהים בין הכנפיים: 0.4 מ׳</text>
+
+        <!-- Main Steel Pole (Cutaway) -->
+        <rect x="365" y="100" width="90" height="390" fill="#1e293b" stroke="#64748b" stroke-width="3" />
+        <rect x="375" y="110" width="70" height="370" fill="#0f172a" stroke="#334155" stroke-width="1" />
+
+        <!-- Solar Panels (Top) -->
+        <g class="clickable" onclick="showInfo('solar')">
+          <polygon points="330,90 490,90 465,50 355,50" fill="#0284c7" stroke="#38bdf8" stroke-width="2" />
+          <line x1="375" y1="50" x2="365" y2="90" stroke="#7dd3fc" stroke-width="1" />
+          <line x1="410" y1="50" x2="410" y2="90" stroke="#7dd3fc" stroke-width="1" />
+          <line x1="445" y1="50" x2="455" y2="90" stroke="#7dd3fc" stroke-width="1" />
+          <rect x="402" y="90" width="16" height="10" fill="#64748b" />
+          <text x="410" y="36" fill="#38bdf8" font-size="13" font-weight="bold" text-anchor="middle">4× פאנלים סולאריים (120Wp, 24V DC)</text>
+        </g>
+
+        <!-- Anemometer (Wind Sensor) -->
+        <g class="clickable" onclick="showInfo('wind')">
+          <line x1="455" y1="120" x2="505" y2="120" stroke="#94a3b8" stroke-width="3" />
+          <line x1="505" y1="120" x2="505" y2="88" stroke="#94a3b8" stroke-width="3" />
+          <g id="anemometer-cups" class="spin">
+            <circle cx="505" cy="85" r="5" fill="#f87171" />
+            <line x1="488" y1="85" x2="522" y2="85" stroke="#cbd5e1" stroke-width="2" />
+            <circle cx="488" cy="85" r="4" fill="#ef4444" />
+            <circle cx="522" cy="85" r="4" fill="#ef4444" />
+          </g>
+          <text x="530" y="78" fill="#fca5a5" font-size="11" font-weight="bold">חיישן רוח (אנומומטר)</text>
+        </g>
+
+        <!-- IP65 Enclosure inside Pole -->
+        <g class="clickable" onclick="showInfo('enclosure')">
+          <rect x="380" y="200" width="60" height="250" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 2" />
+          <text x="410" y="192" fill="#7dd3fc" font-size="10" text-anchor="middle">מארז אטום IP65</text>
+        </g>
+
+        <!-- MPPT Charge Controller -->
+        <g class="clickable" onclick="showInfo('mppt')">
+          <rect x="388" y="212" width="44" height="42" rx="4" fill="#0369a1" stroke="#38bdf8" stroke-width="1.5" />
+          <text x="410" y="231" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">MPPT</text>
+          <text x="410" y="243" fill="#bae6fd" font-size="7" text-anchor="middle">בקר טעינה</text>
+        </g>
+
+        <!-- Eaton Supercapacitors -->
+        <g class="clickable" onclick="showInfo('supercap')">
+          <rect x="386" y="272" width="48" height="82" rx="4" fill="#b45309" stroke="#fbbf24" stroke-width="1.5" />
+          <text x="410" y="297" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">Eaton</text>
+          <text x="410" y="311" fill="#fef3c7" font-size="8" text-anchor="middle">2×166F</text>
+          <text x="410" y="325" fill="#fef3c7" font-size="8" text-anchor="middle">(332F)</text>
+          <text x="410" y="341" fill="#fde68a" font-size="7" text-anchor="middle">48.6V DC</text>
+        </g>
+
+        <!-- Main Controller (PLC / Relays) -->
+        <g class="clickable" onclick="showInfo('plc')">
+          <rect x="388" y="372" width="44" height="62" rx="4" fill="#065f46" stroke="#34d399" stroke-width="1.5" />
+          <text x="410" y="395" fill="#fff" font-size="9" font-weight="bold" text-anchor="middle">PLC</text>
+          <text x="410" y="409" fill="#a7f3d0" font-size="7" text-anchor="middle">בקר ראשי</text>
+          <text x="410" y="422" fill="#a7f3d0" font-size="7" text-anchor="middle">וממסרים</text>
+        </g>
+
+        <!-- Power & Signal Wiring -->
+        <line x1="410" y1="100" x2="410" y2="212" stroke="#38bdf8" stroke-width="2.5" class="flow-line" />
+        <line x1="410" y1="254" x2="410" y2="272" stroke="#fbbf24" stroke-width="2.5" class="flow-line" />
+        <line x1="410" y1="354" x2="410" y2="372" stroke="#fbbf24" stroke-width="2.5" class="flow-line" />
+        <path d="M 505 120 L 505 403 L 432 403" fill="none" stroke="#f87171" stroke-width="1.8" stroke-dasharray="5 5" class="flow-line" />
+
+        <!-- LEFT WING ASSEMBLY (Lower: 2.9m, y=260) -->
+        <g id="arm-left-group" style="transition: transform 1.2s ease-in-out; transform-origin: 365px 260px;">
+          <rect x="135" y="252" width="230" height="16" rx="3" fill="#475569" stroke="#94a3b8" stroke-width="1.5" />
+          <g class="clickable" onclick="showInfo('winch')">
+            <circle cx="140" cy="260" r="9" fill="#0284c7" stroke="#bae6fd" stroke-width="2" />
+            <circle cx="140" cy="260" r="3" fill="#fff" />
+            <text x="140" y="242" fill="#7dd3fc" font-size="10" text-anchor="middle">גלגלת</text>
+          </g>
+          <line x1="140" y1="251" x2="345" y2="246" stroke="#e2e8f0" stroke-width="1.8" stroke-dasharray="3 2" />
+          <!-- 2 Sails on Left Wing -->
+          <path id="sail-left-1" d="M 260 268 L 275 296 L 290 268 L 305 296 L 320 268 L 335 296 L 350 268"
+                fill="none" stroke="#10b981" stroke-width="4" stroke-linejoin="round" style="transition: all 1s ease;" />
+          <path id="sail-left-2" d="M 155 268 L 170 296 L 185 268 L 200 296 L 215 268 L 230 296 L 245 268"
+                fill="none" stroke="#10b981" stroke-width="4" stroke-linejoin="round" style="transition: all 1s ease;" />
+          <text x="250" y="316" fill="#6ee7b7" font-size="10" text-anchor="middle">כנף שמאל (2 מפרשים)</text>
+        </g>
+
+        <!-- Left Slew Drive SE7 + SE3 & Winch -->
+        <g class="clickable" onclick="showInfo('slew')">
+          <circle cx="365" cy="260" r="19" fill="#0f766e" stroke="#2dd4bf" stroke-width="3" />
+          <circle cx="365" cy="260" r="8" fill="#134e4a" stroke="#5eead4" stroke-width="1.5" />
+        </g>
+        <g class="clickable" onclick="showInfo('winch')">
+          <rect x="342" y="226" width="28" height="19" rx="4" fill="#d97706" stroke="#fde68a" stroke-width="1.5" />
+        </g>
+
+        <!-- RIGHT WING ASSEMBLY (Higher: 3.3m, y=220) -->
+        <g id="arm-right-group" style="transition: transform 1.2s ease-in-out; transform-origin: 455px 220px;">
+          <rect x="455" y="212" width="230" height="16" rx="3" fill="#475569" stroke="#94a3b8" stroke-width="1.5" />
+          <g class="clickable" onclick="showInfo('winch')">
+            <circle cx="680" cy="220" r="9" fill="#0284c7" stroke="#bae6fd" stroke-width="2" />
+            <circle cx="680" cy="220" r="3" fill="#fff" />
+            <text x="680" y="202" fill="#7dd3fc" font-size="10" text-anchor="middle">גלגלת</text>
+          </g>
+          <line x1="475" y1="206" x2="680" y2="211" stroke="#e2e8f0" stroke-width="1.8" stroke-dasharray="3 2" />
+          <!-- 2 Sails on Right Wing -->
+          <path id="sail-right-1" d="M 470 228 L 485 256 L 500 228 L 515 256 L 530 228 L 545 256 L 560 228"
+                fill="none" stroke="#10b981" stroke-width="4" stroke-linejoin="round" style="transition: all 1s ease;" />
+          <path id="sail-right-2" d="M 575 228 L 590 256 L 605 228 L 620 256 L 635 228 L 650 256 L 665 228"
+                fill="none" stroke="#10b981" stroke-width="4" stroke-linejoin="round" style="transition: all 1s ease;" />
+          <text x="570" y="276" fill="#6ee7b7" font-size="10" text-anchor="middle">כנף ימין (2 מפרשים)</text>
+        </g>
+
+        <!-- Right Slew Drive SE7 + SE3 & Winch -->
+        <g class="clickable" onclick="showInfo('slew')">
+          <circle cx="455" cy="220" r="19" fill="#0f766e" stroke="#2dd4bf" stroke-width="3" />
+          <circle cx="455" cy="220" r="8" fill="#134e4a" stroke="#5eead4" stroke-width="1.5" />
+        </g>
+        <g class="clickable" onclick="showInfo('winch')">
+          <rect x="450" y="186" width="28" height="19" rx="4" fill="#d97706" stroke="#fde68a" stroke-width="1.5" />
+        </g>
+
+        <!-- PLC -> Both Slew & Winch Control Lines -->
+        <path d="M 388 385 L 365 385 L 365 279" fill="none" stroke="#34d399" stroke-width="2" class="flow-line" />
+        <path d="M 432 385 L 455 385 L 455 239" fill="none" stroke="#34d399" stroke-width="2" class="flow-line" />
+      </svg>
+    </div>
+
+    <div class="info-panel">
+      <h2>מפרט רכיב נבחר</h2>
+      <div id="info-box" class="info-box">
+        <h3>לחצי על רכיב בשרטוט</h3>
+        <p>בחרי כל חלק במערכת (פאנלים, MPPT, סופר־קבלים, חיישן רוח, Slew Drive, כננת או כלונס) כדי לראות את התפקיד המדויק שלו ואת החיבורים שלו.</p>
+      </div>
+
+      <h2>מקרא קווי חיבור</h2>
+      <div class="legend">
+        <div class="legend-item"><span class="dot" style="background:#38bdf8;"></span> הזנת DC מפאנלים סולאריים</div>
+        <div class="legend-item"><span class="dot" style="background:#fbbf24;"></span> זרם אגירה ופריקה (סופר־קבלים)</div>
+        <div class="legend-item"><span class="dot" style="background:#f87171;"></span> אות חיישן רוח (4–20mA / RS485)</div>
+        <div class="legend-item"><span class="dot" style="background:#34d399;"></span> פקודת בקרה למנועים ולכננות</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const details = {
+      solar: {
+        title: "פאנלים סולאריים (4×30Wp)",
+        body: "4 פאנלים מונוקריסטליים בחיבור טור־מקביל (2S2P) לקבלת מתח עבודה של 24V DC. מייצרים כ־90Wh ביום וממוקמים בראש העמוד."
+      },
+      wind: {
+        title: "חיישן רוח (אנומומטר)",
+        body: "מותקן בראש העמוד ומודד מהירות רוח בזמן אמת (0–60 m/s). בעת משב חזק שולח אות לבקר ה־PLC להתחיל קיפול אוטומטי."
+      },
+      enclosure: {
+        title: "מארז חשמל אטום (IP65)",
+        body: "מותקן בתוך העמוד ומגן על בקר הטעינה, הסופר־קבלים והבקר הראשי מפני גשם, אבק וחום עירוני."
+      },
+      mppt: {
+        title: "בקר טעינה סולארי (MPPT)",
+        body: "דגם Victron SmartSolar MPPT 100/20. מייצב את המתח מהפאנלים וטוען בבטחה את הסופר־קבלים בנצילות גבוהה (~98%)."
+      },
+      supercap: {
+        title: "סופר־קבלים (Eaton XLR-48R6167-R)",
+        body: "2 מודולים של 166F / 48.6V מחוברים במקביל (332F סה״כ). מחליפים סוללה רגילה, עמידים בחום ומספקים פיקים של זרם לשתי הכנפיים."
+      },
+      plc: {
+        title: "בקר ראשי (PLC) וממסרים",
+        body: "מקבל קריאות מחיישן הרוח ומפעיל את 3 שלבי הקיפול במקביל לשתי הכנפיים: איפוס SE3 → איסוף כננת → הרמה SE7 ל־90°."
+      },
+      slew: {
+        title: "תמסורת חלזונית + מנוע (2×SE3 + 2×SE7)",
+        body: "סט לכל כנף (24V DC): SE3 להטיה (±20°, 100W) ו־SE7 להרמה (90°, 300W). נעילה עצמית (Self-Locking) מונעת מהרוח לסובב את הזרועות לאחור."
+      },
+      winch: {
+        title: "תופי משיכה (2×Winch) + כבל נירוסטה 316",
+        body: "כננת 24V DC לכל כנף עם כבל נירוסטה גמיש (7×19, ~10 מ׳ סה״כ לשני הצדדים) וגלגלת בקצה כל זרוע לאיסוף 4 המפרשים."
+      },
+      foundation: {
+        title: "כלונס עיגון בקרקע",
+        body: "סופג את מומנט הרוח בבסיס העמוד. הודות לקיפול הדו־שלבי והפרש הגבהים (2.9 מ׳ / 3.3 מ׳), המומנט יורד בכ־51% (מ־1,358 ל־668 N·m)."
+      }
+    };
+
+    function showInfo(key) {
+      const item = details[key];
+      document.getElementById('info-box').innerHTML = `<h3>${item.title}</h3><p>${item.body}</p>`;
+    }
+
+    function setMode(mode) {
+      const armL = document.getElementById('arm-left-group');
+      const armR = document.getElementById('arm-right-group');
+      const sL1 = document.getElementById('sail-left-1');
+      const sL2 = document.getElementById('sail-left-2');
+      const sR1 = document.getElementById('sail-right-1');
+      const sR2 = document.getElementById('sail-right-2');
+      const cups = document.getElementById('anemometer-cups');
+      const text = document.getElementById('mode-text');
+      const badge = document.getElementById('status-badge');
+
+      if (mode === 'wind') {
+        text.textContent = "מצב סערה – 4 מפרשים נאספים ושתי הכנפיים מתרוממות ל־90°!";
+        badge.textContent = "רוח: 11.4 m/s (אזהרה)";
+        badge.className = "badge wind";
+        cups.className = "spin fast";
+        sL1.setAttribute('d', 'M 320 268 L 325 296 L 330 268 L 335 296 L 340 268 L 345 296 L 350 268');
+        sL2.setAttribute('d', 'M 285 268 L 290 296 L 295 268 L 300 296 L 305 268 L 310 296 L 315 268');
+        sR1.setAttribute('d', 'M 470 228 L 475 256 L 480 228 L 485 256 L 490 228 L 495 256 L 500 228');
+        sR2.setAttribute('d', 'M 505 228 L 510 256 L 515 228 L 520 256 L 525 228 L 530 256 L 535 228');
+        setTimeout(() => {
+          armL.style.transform = "rotate(88deg)";
+          armR.style.transform = "rotate(-88deg)";
+        }, 300);
+        showInfo('plc');
+      } else {
+        text.textContent = "מצב רגיל – 2 כנפיים פתוחות (±20°)";
+        badge.textContent = "רוח: 3.2 m/s";
+        badge.className = "badge open";
+        cups.className = "spin";
+        armL.style.transform = "rotate(0deg)";
+        armR.style.transform = "rotate(0deg)";
+        setTimeout(() => {
+          sL1.setAttribute('d', 'M 260 268 L 275 296 L 290 268 L 305 296 L 320 268 L 335 296 L 350 268');
+          sL2.setAttribute('d', 'M 155 268 L 170 296 L 185 268 L 200 296 L 215 268 L 230 296 L 245 268');
+          sR1.setAttribute('d', 'M 470 228 L 485 256 L 500 228 L 515 256 L 530 228 L 545 256 L 560 228');
+          sR2.setAttribute('d', 'M 575 228 L 590 256 L 605 228 L 620 256 L 635 228 L 650 256 L 665 228');
+        }, 400);
+      }
+    }
+  </script>
+</body>
+</html>
